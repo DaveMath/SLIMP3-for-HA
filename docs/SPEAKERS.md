@@ -6,7 +6,7 @@ When a SLIMP3 is idle it can show what a speaker in your home is playing. All th
 
 None. Speakers are found automatically and listed on the sidebar page's **Info** section, with what each one reports right now (for example `Bedroom (HomePod mini): playing, Rain Sounds: Ambient Sounds - Rain`).
 
-To choose which speaker a SLIMP3 shows, set `sonos_room`, `apple_room` or `cast_room` in its `players` entry on the app's Configuration tab, using the names Info lists. Leave all three empty and it shows whichever speaker is playing (Sonos first, then HomePod, then Cast). `show_sonos: false` turns the display off for one player. See [CONFIGURATION.md](CONFIGURATION.md).
+To choose which speaker a SLIMP3 shows, use the **Shows** menu on its player card in the web page (saved, and it wins over the Configuration tab), or set `sonos_room`, `apple_room` or `cast_room` in its `players` entry on the app's Configuration tab, using the names Info lists. Leave all three empty and it shows whichever speaker is playing (Sonos first, then HomePod, then Cast). `show_sonos: false` turns the display off for one player. See [CONFIGURATION.md](CONFIGURATION.md).
 
 ## What shows
 

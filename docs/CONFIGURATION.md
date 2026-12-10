@@ -40,7 +40,7 @@ All settings live on the app's **Configuration** tab in Home Assistant (stored i
 | `spectrum` | Overrides the global `spectrum` for this player. |
 | `sync_ms` | Overrides the global `sync_ms` for this player. |
 
-The names to use in `sonos_room`, `apple_room` and `cast_room` are listed on the Info page (matching ignores case). Leave all three empty to show whichever speaker is playing.
+The names to use in `sonos_room`, `apple_room` and `cast_room` are listed on the Info page (matching ignores case). Leave all three empty to show whichever speaker is playing. The **Shows** menu on the web page sets the same thing without editing the configuration; a choice made there is saved in the app and wins over these three options.
 
 A SLIMP3 with no `players` entry still works with the global defaults. The app logs `player <mac> has no entry in 'players'` so you can copy the MAC into the list.
 
