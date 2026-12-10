@@ -50,6 +50,7 @@ class AppleMonitor:
     REDISCOVER = 600
     POLL_PLAYING = 10.0     # seconds between direct checks of a HomePod that last said it was playing (catches a missed stop)
     POLL_IDLE = 60.0        # ... and of one that is not playing; push updates announce a start
+    STALE_FAILS = 3         # failed direct checks in a row before a connection is treated as dead
 
     def __init__(self, log=print, enabled=True):
         self.log = log
@@ -65,6 +66,7 @@ class AppleMonitor:
         self._dev_err = {}         # name -> last connection error
         self._seen_t = {}          # name -> when the HomePod last reported
         self._poll_t = {}          # name -> when the app last asked the HomePod directly
+        self._poll_fail = {}       # name -> consecutive failed direct checks
 
     # ---- discovery ---------------------------------------------------------------
     def available(self):
@@ -217,8 +219,17 @@ class AppleMonitor:
             return
         try:
             self._apply(name, await asyncio.wait_for(atv.metadata.playing(), timeout))
-        except Exception:
-            pass
+            self._poll_fail.pop(name, None)
+        except Exception as e:
+            # A connection can die without pyatv ever calling connection_lost: push updates stop and every direct
+            # check fails, so the HomePod stays on its last state forever (seen: a Kitchen HomePod stuck on PAUSED for
+            # 24 days). After STALE_FAILS failures in a row, drop it so run() connects again.
+            n = self._poll_fail[name] = self._poll_fail.get(name, 0) + 1
+            if n >= self.STALE_FAILS:
+                self._dev_err[name] = "no answer to %d checks in a row (%s); reconnecting" % (n, type(e).__name__)
+                self.log("HomePod %s: %s" % (name, self._dev_err[name]))
+                self._poll_fail.pop(name, None)
+                await self._disconnect(name)
 
     async def poll_now(self):
         """Ask every connected HomePod for its state right now (used to confirm a stop before the display goes black)."""

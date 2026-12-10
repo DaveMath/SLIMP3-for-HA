@@ -154,6 +154,7 @@ class App:
         self.cast = CastMonitor(log, bool(opts.get("cast_discovery", True)), opts.get("cast_ips") or [])
         self.cfg = {str(c.get("mac", "")).lower(): c for c in (opts.get("players") or [])}
         self.data_dir = os.environ.get("SLIMP3_DATA", "/data")
+        self.follow = self._load_follow()
         self.instance_id = self._instance_id()
         self.integration = install_integration()
         for u in opts.get("dlna_servers") or []:
@@ -226,6 +227,7 @@ class App:
         p.sonos_room = c.get("sonos_room") or ""
         p.apple_room = c.get("apple_room") or ""
         p.cast_room = c.get("cast_room") or ""
+        self._apply_follow(p)
         p.sleep_mode = bool(self.cfg.get(p.mac.lower(), {}).get("sleep_mode", self.opts.get("sleep_mode", False)))
         p.sleep_keywords = [str(k) for k in (self.opts.get("sleep_keywords") or DEFAULT_SLEEP_KEYWORDS)]
         p.show_sonos = c.get("show_sonos", self.opts.get("sonos_display", True))
@@ -244,6 +246,51 @@ class App:
         self.start_welcome(p)
 
     # ---- per-player settings come from the app's Configuration tab ('players') only ----
+    # ---- which speaker each SLIMP3 shows, chosen on the web page --------------------------------------------------
+    FOLLOW_KINDS = ("any", "sonos", "apple", "cast")
+
+    def _follow_path(self):
+        return os.path.join(self.data_dir, "follow.json")
+
+    def _load_follow(self):
+        try:
+            with open(os.path.join(os.environ.get("SLIMP3_DATA", "/data"), "follow.json")) as f:
+                data = json.load(f)
+            return {k.lower(): v for k, v in data.items() if isinstance(v, dict) and v.get("kind") in self.FOLLOW_KINDS}
+        except Exception:
+            return {}
+
+    def _apply_follow(self, p):
+        """A choice made on the web page wins over the Configuration tab's players list."""
+        f = self.follow.get(p.mac.lower())
+        if not f:
+            return
+        p.sonos_room = f["room"] if f["kind"] == "sonos" else ""
+        p.apple_room = f["room"] if f["kind"] == "apple" else ""
+        p.cast_room = f["room"] if f["kind"] == "cast" else ""
+
+    async def set_follow(self, req):
+        body = await req.json()
+        mac, kind, room = str(body.get("mac", "")).lower(), str(body.get("kind", "")), str(body.get("room", "")).strip()
+        p = next((x for x in self.server.players.values() if x.mac.lower() == mac), None)
+        if p is None:
+            raise web.HTTPNotFound(text="no such player")
+        if kind not in self.FOLLOW_KINDS or (kind != "any" and not room) or len(room) > 64:
+            raise web.HTTPBadRequest(text="choose 'any', or a speaker kind with a room name")
+        self.follow[mac] = {"kind": kind, "room": "" if kind == "any" else room}
+        try:
+            tmp = self._follow_path() + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(self.follow, f)
+            os.replace(tmp, self._follow_path())
+        except Exception as e:
+            log("could not save the speaker choice: %s" % e)
+        self._apply_follow(p)
+        if p.sonos_task:
+            p.cancel_sonos()           # re-evaluated on the next tick with the new speaker
+        log("%s now shows %s" % (p.name or p.mac, "whatever is playing" if kind == "any" else "%s %s" % (kind, room)))
+        return web.json_response(p.status())
+
     def cfg_for(self, mac):
         return dict(self.cfg.get(mac.lower(), {}))
 
@@ -586,6 +633,7 @@ class App:
             web.get("/", self.index), web.get("/api/state", self.state),
             web.get("/api/browse", self.browse), web.post("/api/play", self.play),
             web.post("/api/control", self.control), web.get("/api/sonos", self.sonos_state), web.get("/api/apple", self.apple_state),
+            web.post("/api/follow", self.set_follow),
             web.get("/api/cast", self.cast_state), web.get("/api/sources", self.sources_list),
             web.post("/api/sources", self.sources_add), web.delete("/api/sources", self.sources_remove),
             web.get("/api/discover/servers", self.sources_discover)])

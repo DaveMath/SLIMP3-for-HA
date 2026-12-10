@@ -100,6 +100,8 @@ input[type=text],select{font:inherit;color:var(--fg);background:var(--card);bord
       <div class="vstep" role="group" aria-label="Volume"><span id="volIc" aria-hidden="true"></span><button class="btn small" id="volDn" onclick="volStep(-5)" aria-label="Volume down">&minus;</button><span id="volv" aria-live="polite">0</span><button class="btn small" id="volUp" onclick="volStep(5)" aria-label="Volume up">+</button></div>
     </div>
     <div class="row" style="margin-top:12px" id="playerPick"><span class="sub">Player</span><select id="player" style="width:auto" onchange="S.sel=this.value;renderPlayer()"></select></div>
+    <div class="row" style="margin-top:12px" id="followPick"><label class="sub" for="follow">Shows</label><select id="follow" style="width:auto" onchange="setFollow(this.value)" aria-describedby="followHelp"></select></div>
+    <div class="sub" id="followHelp" style="margin-top:4px">When this SLIMP3 is not playing music itself, its display shows what this speaker is playing.</div>
   </section>
 
   <section class="card" id="library">
@@ -188,7 +190,18 @@ function renderPlayer(){const p=cur(),none=!p;
   $('#bPlay').innerHTML=ic(p.state==='paused'?'play':(m.title?'pause':'play'));
   if(S.volTarget==null)$('#volv').textContent=p.volume;S.vol=p.volume;
   S.tl={pos:p.position,at:Date.now(),playing:p.state==='play',dur:p.duration,seekable:!!p.seekable,has:!!m.title,live:/live/i.test(m.kind||'')};drawTimeline();
+  renderFollow(p);
   $('#devInfo').textContent=(p.name?p.name+'  -  ':'')+'Address '+p.ip+'  -  MAC '+p.mac+'  -  firmware '+p.fw;}
+/* which speaker the display mirrors when the player is idle */
+function followValue(p){return p.sonos_room?'sonos|'+p.sonos_room:p.apple_room?'apple|'+p.apple_room:p.cast_room?'cast|'+p.cast_room:'any|';}
+function renderFollow(p){const sel=$('#follow');if(!sel||S.followBusy)return;
+  const rooms=(S.sonos&&S.sonos.rooms)||[],pods=((S.apple&&S.apple.devices)||[]).map(d=>d.name),cast=((S.cast&&S.cast.devices)||[]).map(d=>d.name);
+  const opts=[['any|','Whatever is playing (any speaker)']].concat(rooms.map(r=>['sonos|'+r,'Sonos: '+r]),pods.map(r=>['apple|'+r,'HomePod: '+r]),cast.map(r=>['cast|'+r,'Cast: '+r]));
+  const v=followValue(p);if(!opts.some(o=>o[0]===v))opts.push([v,v.replace('|',': ')+' (not found right now)']);
+  const key=opts.map(o=>o[0]).join();if(sel.dataset.k!==key){sel.dataset.k=key;sel.innerHTML=opts.map(o=>'<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>').join('');}
+  sel.value=v;}
+function setFollow(v){const p=cur();if(!p)return;const i=v.indexOf('|');S.followBusy=true;
+  post('api/follow',{mac:p.mac,kind:v.slice(0,i),room:v.slice(i+1)}).then(()=>{S.followBusy=false;toast('Saved');poll();}).catch(e=>{S.followBusy=false;toast(e.message,1);poll();});}
 function ctl(a){const p=cur();if(!p)return toast('No SLIMP3 connected yet',1);post('api/control',{mac:p.mac,action:a}).then(poll).catch(e=>toast(e.message,1));}
 /* volume: a short up/down control, 5 per press */
 function volStep(d){const p=cur();if(!p)return;const v=Math.max(0,Math.min(100,(S.volTarget!=null?S.volTarget:S.vol!=null?S.vol:p.volume)+d));
@@ -222,7 +235,7 @@ async function loadSonos(){
   else if(!cast.length)parts.push('No Google Home or Cast devices found.'+(S.cast&&S.cast.error?' (automatic discovery is unavailable: '+S.cast.error+')':''));
   else{parts.push('Google Home, Nest and other Cast devices (the app only reads what they are playing):');
     cast.forEach(d=>parts.push('\u2022 '+d.name+' ('+d.model+'): '+(d.error?'cannot connect: '+d.error:!d.connected?'not listening right now (only listens while a player is idle and set to show it)':(d.state?d.state.toLowerCase():'no report yet')+(d.title?', '+(d.app?d.app+': ':'')+[d.artist,d.title].filter(Boolean).join(' - '):'')+(d.age!=null?' (updated '+d.age+' s ago)':''))));}
-  parts.push('To name a player or choose which speaker it shows, use the players list in this app\'s Configuration tab (name, sonos_room, apple_room, cast_room), using the names listed above.');
+  parts.push('Choose which speaker each SLIMP3 shows with "Shows" on the player card above. (The players list in the Configuration tab still works; a choice made here wins.)');
   $('#sonosInfo').innerHTML=parts.map(x=>'<div style="margin-bottom:4px">'+esc(x)+'</div>').join('');
   renderChips();}
 

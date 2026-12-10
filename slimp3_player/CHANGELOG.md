@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0
+- **Choose the speaker on the web page.** Each player card has a new "Shows" menu: whatever is playing (any speaker), or one
+  Sonos room, HomePod or Cast device by name. The choice is saved and survives restarts; it wins over `sonos_room`, `apple_room`
+  and `cast_room` in the Configuration tab, which still work.
+- **A HomePod that stops answering is reconnected.** A HomePod connection could die without pyatv reporting it: push updates
+  stopped and every direct check failed silently, so the app kept that HomePod's last state forever (seen: a Kitchen HomePod
+  stuck on `paused` for 24 days, so nothing it played reached the display). After 3 failed checks in a row the app now drops
+  the connection and connects again, and Info shows the reason.
+
 ## 0.13.2
 - After an update, new options are added to the saved configuration with their defaults at startup, so the Configuration tab
   shows them without a manual refresh. Existing values are never changed.
