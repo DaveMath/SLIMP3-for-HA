@@ -16,7 +16,10 @@ The sidebar page's **Info** section shows whether the integration was installed 
 3. **Settings, Devices and services, Add integration, SLIMP3.** The dialog suggests `127.0.0.1` and port `8099`. If that
    does not answer, it also tries `172.30.32.1`, `homeassistant` and `homeassistant.local`, so the default usually works.
    Each SLIMP3 that is connected to the app appears as a device with one media player.
-4. **Add the tile.** On a dashboard: Edit, Add card, **Tile**, choose your SLIMP3 player.
+4. **Add the tile.** On Home Assistant's default Overview page, the player already appears under the **Media players**
+   summary (in **Other media players** until you give the device an area). To show it on the Overview page itself, open the
+   pencil (Edit Overview page), **Add favorite** under Favorite entities, choose your SLIMP3 player and save. On a dashboard
+   you edit yourself: Edit, Add card, **Tile**, choose your SLIMP3 player.
 
 ## Using it
 
